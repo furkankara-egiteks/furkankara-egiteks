@@ -26,7 +26,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       # Keep the analyzer path and commit pin. The username comes from your repository.
-      - uses: CihatKOCAK/Code-Statistics-Analyzer@626bf848df40373f1b9e0b6308df149db274aef6
+      - uses: CihatKOCAK/code-statistics-analyzer-action@a425e4145403b029c35490783d182749983eaf26
         id: statistics
         with:
           username: ${{ github.repository_owner }}
@@ -37,7 +37,7 @@ jobs:
           theme: ocean
           template: dashboard
           width: 880
-          title: "Code statistics"
+          title: "Sample code statistics"
           metrics: code,repositories,files,languages,distribution,growth
           output: profile/code-stats.svg
           # The sample publishes this history. Keep it public-only.
