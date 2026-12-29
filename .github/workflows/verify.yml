@@ -1,0 +1,108 @@
+name: Check sample attribution and failure handling
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Record published sample files
+        run: sha256sum README.md profile/code-stats.svg profile/code-history.json > "$RUNNER_TEMP/card.sha256"
+      - uses: CihatKOCAK/code-statistics-analyzer-action@a425e4145403b029c35490783d182749983eaf26
+        id: baseline
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          output: sample/baseline.svg
+      - uses: CihatKOCAK/Code-Statistics-Analyzer@626bf848df40373f1b9e0b6308df149db274aef6
+        id: source
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          output: sample/source.svg
+          community-repositories: octocat/Spoon-Knife
+          community-author-emails: ${{ secrets.CSA_AUTHOR_EMAILS }}
+      - name: Compare standalone sample and personal count
+        env:
+          SAMPLE_AUTHOR: ${{ secrets.CSA_AUTHOR_EMAILS }}
+          BEFORE: ${{ steps.baseline.outputs.code }}
+          AFTER: ${{ steps.source.outputs.code }}
+          REPOS: ${{ steps.source.outputs.community-repositories }}
+          LINES: ${{ steps.source.outputs.community-attributed-lines }}
+          MIN: ${{ steps.source.outputs.community-code-min }}
+          MAX: ${{ steps.source.outputs.community-code-max }}
+        run: |
+          set -euo pipefail
+          [[ -n "$SAMPLE_AUTHOR" && "$BEFORE" -gt 0 && "$BEFORE" == "$AFTER" ]]
+          [[ "$REPOS" == 1 && "$LINES" == 37 && "$MIN" == 29 && "$MAX" == 29 ]]
+          test -s sample/source.svg
+          if grep -Fiq -- "$SAMPLE_AUTHOR" sample/*.svg profile/* README.md; then exit 1; fi
+          echo "Personal code $AFTER, sample author lines $LINES, code bounds $MIN to $MAX"
+      - uses: CihatKOCAK/Code-Statistics-Analyzer@626bf848df40373f1b9e0b6308df149db274aef6
+        id: source_missing
+        continue-on-error: true
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          output: profile/code-stats.svg
+          history: profile/code-history.json
+          update-readme: true
+          community-repositories: octocat/absent-csa-fixture-d0dd1f61
+          community-author-emails: ${{ secrets.CSA_AUTHOR_EMAILS }}
+      - name: Check preservation after the expected missing fixture failure
+        env:
+          OUTCOME: ${{ steps.source_missing.outcome }}
+          COMPLETE: ${{ steps.source_missing.outputs.complete }}
+          CHANGED: ${{ steps.source_missing.outputs.changed }}
+        run: |
+          [[ "$OUTCOME" == failure && "$COMPLETE" == false && "$CHANGED" == false ]]
+          sha256sum -c "$RUNNER_TEMP/card.sha256"
+      - uses: CihatKOCAK/code-statistics-analyzer-action@a425e4145403b029c35490783d182749983eaf26
+        id: market
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          output: sample/market.svg
+          community-repositories: octocat/Spoon-Knife
+          community-author-emails: ${{ secrets.CSA_AUTHOR_EMAILS }}
+      - name: Compare standalone sample and personal count
+        env:
+          SAMPLE_AUTHOR: ${{ secrets.CSA_AUTHOR_EMAILS }}
+          BEFORE: ${{ steps.baseline.outputs.code }}
+          AFTER: ${{ steps.market.outputs.code }}
+          REPOS: ${{ steps.market.outputs.community-repositories }}
+          LINES: ${{ steps.market.outputs.community-attributed-lines }}
+          MIN: ${{ steps.market.outputs.community-code-min }}
+          MAX: ${{ steps.market.outputs.community-code-max }}
+        run: |
+          set -euo pipefail
+          [[ -n "$SAMPLE_AUTHOR" && "$BEFORE" -gt 0 && "$BEFORE" == "$AFTER" ]]
+          [[ "$REPOS" == 1 && "$LINES" == 37 && "$MIN" == 29 && "$MAX" == 29 ]]
+          test -s sample/market.svg
+          if grep -Fiq -- "$SAMPLE_AUTHOR" sample/*.svg profile/* README.md; then exit 1; fi
+          echo "Personal code $AFTER, sample author lines $LINES, code bounds $MIN to $MAX"
+      - uses: CihatKOCAK/code-statistics-analyzer-action@a425e4145403b029c35490783d182749983eaf26
+        id: market_missing
+        continue-on-error: true
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          output: profile/code-stats.svg
+          history: profile/code-history.json
+          update-readme: true
+          community-repositories: octocat/absent-csa-fixture-d0dd1f61
+          community-author-emails: ${{ secrets.CSA_AUTHOR_EMAILS }}
+      - name: Check preservation after the expected missing fixture failure
+        env:
+          OUTCOME: ${{ steps.market_missing.outcome }}
+          COMPLETE: ${{ steps.market_missing.outputs.complete }}
+          CHANGED: ${{ steps.market_missing.outputs.changed }}
+        run: |
+          [[ "$OUTCOME" == failure && "$COMPLETE" == false && "$CHANGED" == false ]]
+          sha256sum -c "$RUNNER_TEMP/card.sha256"
